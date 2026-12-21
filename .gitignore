@@ -4,3 +4,5 @@ bin/
 context/
 reports/
 snippets.json
+ai-key.bin
+dist/

@@ -1,0 +1,28 @@
+name: Build installer
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: |
+          mkdir -p bin
+          curl -fL --retry 3 -o bin/cloudflared.exe https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-windows-amd64.exe
+      - run: npm run build
+      - run: gh release create "$GITHUB_REF_NAME" dist/Clueless-Setup.exe --title "Clueless $GITHUB_REF_NAME" --notes "Download Clueless-Setup.exe and double-click it."
+        env:
+          GH_TOKEN: ${{ github.token }}

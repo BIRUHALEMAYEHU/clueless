@@ -19,6 +19,15 @@ const cfg = () => ({
   effort: process.env.AI_REASONING ?? 'low',
 });
 const hasKey = () => Boolean(cfg().key);
+const setKey = (key) => { process.env.AI_KEY = key; };
+
+// Ask the service whether it accepts this key, before saving it.
+async function checkKey(key) {
+  let res;
+  try { res = await fetch(`${cfg().base}/models`, { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(10000) }); } catch { throw new Error('Could not reach the AI service. Check your internet.'); }
+  if (res.status === 401) throw new Error('This key was not accepted. Copy it again from Groq.');
+  await check(res);
+}
 
 async function check(res) {
   if (res.ok) return res;
@@ -53,7 +62,7 @@ const words = (s) => new Set((s.toLowerCase().match(/[a-z][a-z0-9_]{2,}/g) || []
 const STOP = new Set('the and for you your how what why when where which would with this that have has are was were does did can could should from into about tell explain describe there their they then than'.split(' '));
 
 function notes(query = '', limit = 9000) {
-  const dir = path.join(__dirname, process.env.CONTEXT_DIR || 'context');
+  const dir = path.join(process.env.DATA_DIR || __dirname, process.env.CONTEXT_DIR || 'context');
   if (!fs.existsSync(dir)) return '';
   const parts = [];
   for (const f of fs.readdirSync(dir).filter((x) => /\.(md|txt)$/i.test(x)).sort()) {
@@ -146,4 +155,4 @@ async function* answer({ question, transcript, signal, style = 'hint', image }) 
   }
 }
 
-module.exports = { hasKey, transcribe, answer, notes, isQuestion };
+module.exports = { hasKey, setKey, checkKey, transcribe, answer, notes, isQuestion };

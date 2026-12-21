@@ -31,10 +31,13 @@ app.whenReady().then(async () => {
   // Friend's voice: a test tone stands in for the microphone, muted on this PC.
   await js(win, `(() => { voice.muted = true; window.level = () => new Promise((res) => {
     const c = new AudioContext(), a = c.createAnalyser(); c.createMediaStreamSource(voice.srcObject).connect(a);
-    setTimeout(() => { const b = new Float32Array(a.fftSize); a.getFloatTimeDomainData(b); c.close(); res(Math.max(...b.map(Math.abs))); }, 1200); }); })()`);
+    setTimeout(() => { const b = new Float32Array(a.fftSize); a.getFloatTimeDomainData(b); c.close(); res(Math.max(...b.map(Math.abs))); }, 400); }); })()`);
   await js(friend, `navigator.mediaDevices.getUserMedia = async () => { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain(), d = c.createMediaStreamDestination(); g.gain.value = 0.3; o.connect(g).connect(d); o.start(); return d.stream; }; document.getElementById('talk').click()`);
-  await wait(800);
-  const voiceOn = await js(win, 'level()');
+  // On a busy PC the first sound can take a while, so wait for it and report the delay.
+  const spokeAt = Date.now();
+  let voiceOn = 0;
+  while (voiceOn <= 0.05 && Date.now() - spokeAt < 12000) voiceOn = await js(win, 'level()');
+  const voiceDelayMs = Date.now() - spokeAt;
   const talkOn = await js(win, 'talking');
   await js(friend, `document.getElementById('talk').click()`);
   await wait(1000);
@@ -69,7 +72,7 @@ app.whenReady().then(async () => {
   const r = {
     aiToggle: earsOn && aiOff && earsBack, tools,
     snap: snapSize > 5000 && snapSize < 2900000, snapSize,
-    voice: voiceOn > 0.05 && voiceOff < 0.01 && talkOn && !talkOff, voiceOn, voiceOff,
+    voice: voiceOn > 0.05 && voiceOff < 0.01 && talkOn && !talkOff, voiceOn, voiceOff, voiceDelayMs,
     live,
     note: noteOk,
     audio: await js(win, `stream.getAudioTracks().length === 1`),

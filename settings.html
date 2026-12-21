@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+<title>Clueless</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.5 "Segoe UI", sans-serif; background: #eef1ef; color: #17201d; padding: 22px 26px; }
+  h1 { font-size: 22px; margin-bottom: 14px; }
+  h2 { font-size: 15px; margin-bottom: 4px; }
+  section { padding: 14px 0; border-top: 1px solid #cfd8d4; }
+  p { color: #52615c; font-size: 14px; }
+  .row { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+  input { font: inherit; flex: 1; min-width: 0; border: 1px solid #b4c1bc; border-radius: 6px; padding: 7px 9px; }
+  button { font: inherit; border: 1px solid #b4c1bc; background: #fff; border-radius: 6px; padding: 7px 14px; cursor: pointer; }
+  button.main { background: #14614c; border-color: #14614c; color: #fff; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid #14614c; outline-offset: 2px; }
+  .bad { color: #b3261e; } .good { color: #14614c; }
+  #keys { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 12px; font-size: 13px; margin-top: 6px; }
+  #keys b { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Clueless</h1>
+<section>
+  <h2>Friend link</h2>
+  <p id="linkInfo">Creating a private link. This can take up to a minute.</p>
+  <div class="row"><input id="link" readonly aria-label="Friend link"><button id="copy" class="main" disabled>Copy</button></div>
+  <p>Anyone with this link can see and hear your screen, so send it privately. It changes every time you start the app.</p>
+</section>
+<section>
+  <h2>AI key (optional)</h2>
+  <p id="keyInfo"></p>
+  <div class="row"><input id="key" type="password" autocomplete="off" placeholder="Paste your Groq key" aria-label="AI key"><button id="save" class="main">Save</button><button id="remove">Remove</button></div>
+  <p>Saved only on this computer, encrypted by Windows. With AI on, call audio and any screen pictures you request go to Groq. <button id="getKey" style="padding:2px 8px">Get a free key</button></p>
+</section>
+<section>
+  <h2>Files</h2>
+  <div class="row"><button id="notes">Project notes</button><button id="reports">Reports</button></div>
+  <p>Add .md or .txt files to the notes folder to help the AI answer.</p>
+</section>
+<section>
+  <h2>Hotkeys: hold Ctrl+Alt and press</h2>
+  <div id="keys">
+    <b>H</b><span>Hide or show overlay</span><b>P</b><span>Open this window</span>
+    <b>1 2 3</b><span>Need help, Got it, Shorter</span><b>V</b><span>Mute friend's voice</span>
+    <b>A</b><span>AI answer</span><b>S</b><span>AI reads the screen</span>
+    <b>E</b><span>AI on or off</span><b>G</b><span>Automatic answers</span>
+    <b>T</b><span>Short or full answers</span><b>M</b><span>Use mouse on overlay</span>
+    <b>I J K L</b><span>Move overlay</span><b>U O</b><span>Scroll</span>
+    <b>- =</b><span>Transparency</span><b>Q</b><span>Quit</span>
+  </div>
+</section>
+<section><div class="row"><button id="hide">Close window, keep running</button><button id="quit">Quit</button></div></section>
+<script src="settings.js"></script>
+</body>
+</html>

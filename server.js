@@ -16,7 +16,7 @@ function startServer({ port = 0, onStatus = () => {} } = {}) {
   let host = null, helper = null, answering = null;
   const transcript = [];
   const settings = { ai: ai.hasKey(), style: 'hint', auto: false, quality: 'balanced' };
-  const snippetFile = process.env.SNIPPETS_FILE || path.join(__dirname, 'snippets.json');
+  const snippetFile = process.env.SNIPPETS_FILE || path.join(process.env.DATA_DIR || __dirname, 'snippets.json');
   const session = createSession();
   let autoTimer, snapWaiter;
 
@@ -114,7 +114,7 @@ function startServer({ port = 0, onStatus = () => {} } = {}) {
     if (typeof m.auto === 'boolean') settings.auto = m.auto;
     if (typeof m.ai === 'boolean') {
       settings.ai = m.ai && ai.hasKey();
-      if (m.ai && !ai.hasKey()) both({ t: 'error', text: 'No AI key set in .env' });
+      if (m.ai && !ai.hasKey()) both({ t: 'error', text: 'No AI key saved yet' });
       if (!settings.ai) { clearTimeout(autoTimer); if (answering) answering.abort(); }
     }
     both({ t: 'settings', ...settings });
@@ -167,7 +167,7 @@ function startServer({ port = 0, onStatus = () => {} } = {}) {
   // to: 'helper' sends the draft to the friend for review; 'host' goes straight to the overlay.
   async function answer({ question = '', to = 'host', screen = false, auto = false } = {}) {
     const out = (msg) => sendTo(to === 'host' ? host : helper, msg);
-    if (!settings.ai) { out({ t: 'error', text: ai.hasKey() ? 'AI is off' : 'No AI key set in .env' }); return; }
+    if (!settings.ai) { out({ t: 'error', text: ai.hasKey() ? 'AI is off' : 'No AI key saved yet' }); return; }
     if (answering) answering.abort();
     const ctl = (answering = new AbortController());
     out({ t: 'ai', text: '', done: false, auto });

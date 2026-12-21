@@ -1,0 +1,33 @@
+// Start window: rejects a bad key, stores a good one encrypted, removes it again.
+const fs = require('fs'), os = require('os'), path = require('path'), http = require('http');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'clueless-'));
+Object.assign(process.env, { COPILOT_TEST: '1', DATA_DIR: dir, AI_KEY: '' });
+const { app } = require('electron');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+app.whenReady().then(async () => {
+  const fake = http.createServer((q, r) => { r.statusCode = q.headers.authorization === 'Bearer good-key-123' ? 200 : 401; r.end('{"data":[]}'); });
+  await new Promise((r) => fake.listen(0, '127.0.0.1', r));
+  process.env.AI_BASE_URL = `http://127.0.0.1:${fake.address().port}`;
+  const { start, openSettings } = require('../main');
+  const ai = require('../ai');
+  const { srv } = await start({ useTunnel: false });
+  const w = await openSettings();
+  const js = (c) => w.webContents.executeJavaScript(c, true);
+  const file = path.join(dir, 'ai-key.bin');
+  const save = async (k) => { await js(`document.getElementById('key').value = '${k}'; document.getElementById('save').click()`); await wait(1000); };
+  const r = { startsOff: !srv.settings.ai };
+  await save('wrong');
+  r.badRejected = !fs.existsSync(file) && /not accepted/.test(await js(`document.getElementById('keyInfo').textContent`));
+  await save('good-key-123');
+  r.saved = fs.existsSync(file) && srv.settings.ai && ai.hasKey();
+  r.encrypted = r.saved && !fs.readFileSync(file).includes('good-key');
+  r.decrypts = r.saved && require('electron').safeStorage.decryptString(fs.readFileSync(file)) === 'good-key-123';
+  if (process.env.SHOT) fs.writeFileSync(path.join(process.env.SHOT, 'settings.png'), (await w.webContents.capturePage()).toPNG());
+  await js(`document.getElementById('remove').click()`); await wait(400);
+  r.removed = !fs.existsSync(file) && !srv.settings.ai;
+  console.log(JSON.stringify(r));
+  const ok = Object.values(r).every(Boolean);
+  console.log(ok ? 'settings: all passed' : 'settings: FAILED');
+  fs.rmSync(dir, { recursive: true, force: true });
+  app.exit(ok ? 0 : 1);
+}).catch((e) => { console.error(e); app.exit(1); });
