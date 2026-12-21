@@ -6,6 +6,7 @@ const path = require('path');
 const { app, BrowserWindow, desktopCapturer, screen, session } = require('electron');
 const { createOverlay, setClickThrough } = require('../main');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let rect;
 const isMagenta = (a, g, c) => a > 200 && g < 80 && c > 200;
 
 async function still() {
@@ -31,20 +32,27 @@ app.whenReady().then(async () => {
   const stream = () => viewer.webContents.executeJavaScript(`(() => {
     const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
     const x = c.getContext('2d'); x.drawImage(v, 0, 0);
-    const d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, lit = 0;
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    // Overlay area in captured pixels; magenta elsewhere is other screen content.
+    const k = c.width / ${screen.getPrimaryDisplay().size.width}, R = ${JSON.stringify(rect)};
+    let n = 0, outside = 0, lit = 0;
     for (let i = 0; i < d.length; i += 4) {
-      if (d[i] > 200 && d[i+1] < 80 && d[i+2] > 200) n++;
+      const px = (i / 4) % c.width / k, py = Math.floor(i / 4 / c.width) / k;
+      const inside = px >= R.x && px < R.x + R.width && py >= R.y && py < R.y + R.height;
+      if (d[i] > 200 && d[i+1] < 80 && d[i+2] > 200) { if (inside) n++; else outside++; }
       if (d[i] + d[i+1] + d[i+2] > 30) lit++;
     }
-    return { n, lit, size: c.width + 'x' + c.height };
+    return { n, outside, lit, share: +(n / (R.width * R.height * k * k)).toFixed(4) };
   })()`);
 
   async function measure(protect) {
     const w = createOverlay({ protect });
     await w.loadURL('data:text/html,<body style="margin:0;background:rgb(255,0,255)">');
+    // The same spot without the overlay: whatever is pink here is not ours.
+    const before = await stream();
     w.showInactive();
     await wait(2500);
-    const r = { stream: await stream(), still: await still() };
+    const r = { before, stream: await stream(), still: await still() };
     // The same again after the hotkeys that hide/show it and toggle the mouse.
     w.hide(); await wait(300); w.showInactive();
     setClickThrough(w, false); setClickThrough(w, true);
@@ -55,6 +63,7 @@ app.whenReady().then(async () => {
     console.log(protect ? 'protected  ' : 'unprotected', JSON.stringify(r));
     return r;
   }
+  const probe = createOverlay(); rect = probe.getBounds(); probe.destroy();
   const off = await measure(false), on = await measure(true);
   const control = [off, off.after].every((r) => r.stream.n > 50000 && r.still > 50000);
   const hidden = [on, on.after].every((r) => r.stream.n < 500 && r.still < 500 && r.stream.lit > 10000);
