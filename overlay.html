@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overlay</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #14191a; overflow: hidden; }
+  body { font: 16px/1.45 "Segoe UI", sans-serif; color: #f2f4f3; }
+  #box { height: 100%; display: flex; flex-direction: column; background: #14191a; padding: 10px 14px; }
+  #top { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: #93a19d; -webkit-app-region: drag; }
+  #heard { font-size: 13px; color: #93a19d; margin: 4px 0; max-height: 38px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  #cue { display: none; background: #e9b949; color: #1b1605; font-weight: 600; border-radius: 6px; padding: 4px 10px; margin: 4px 0; }
+  #scroll { flex: 1; overflow-y: auto; }
+  #scroll::-webkit-scrollbar { width: 0; }
+  #note, #ai { white-space: pre-wrap; overflow-wrap: anywhere; }
+  #note { font-size: 18px; }
+  #ai:not(:empty) { margin-top: 8px; padding-top: 8px; border-top: 1px solid #33403d; color: #c9d6d2; }
+  .bad { color: #ff9d8a; }
+</style>
+</head>
+<body>
+<div id="box">
+  <div id="top"><span id="status">Starting…</span><span id="friend">Friend: offline</span></div>
+  <div id="heard"><div id="heardText"></div></div>
+  <div id="cue"></div>
+  <div id="scroll"><div id="note"></div><div id="ai"></div></div>
+</div>
+<script src="overlay.js"></script>
+</body>
+</html>

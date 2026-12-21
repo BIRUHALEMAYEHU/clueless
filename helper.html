@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 15px/1.45 "Segoe UI", system-ui, sans-serif; background: #eef1ef; color: #17201d; height: 100vh; display: grid; grid-template-columns: 3fr 2fr; gap: 12px; padding: 12px; }
+  section { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+  #screen { position: relative; background: #14191a; border-radius: 8px; overflow: hidden; flex: 3; min-height: 0; }
+  #screen video, #screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #join { position: absolute; inset: 0; margin: auto; width: 220px; height: 48px; z-index: 2; }
+  .panel { background: #fff; border: 1px solid #cfd8d4; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  #lines { overflow-y: auto; flex: 1; }
+  #lines p { padding: 3px 6px; border-radius: 4px; cursor: pointer; }
+  #lines p:hover { background: #e3ebe7; }
+  h2 { font-size: 13px; color: #52615c; font-weight: 600; }
+  textarea, input { font: inherit; width: 100%; border: 1px solid #b4c1bc; border-radius: 6px; padding: 8px; resize: none; }
+  textarea { flex: 1; min-height: 80px; }
+  button { font: inherit; border: 1px solid #b4c1bc; background: #fff; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button.main { background: #14614c; border-color: #14614c; color: #fff; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  #talk.on { background: #b3261e; border-color: #b3261e; color: #fff; }
+  #signal { background: #e9b949; color: #1b1605; font-size: 20px; font-weight: 600; border-radius: 8px; padding: 10px 14px; }
+  [hidden] { display: none !important; }
+  .tools { align-items: center; font-size: 13px; }
+  label input { width: auto; }
+  .tab.on { background: #dfe9e4; font-weight: 600; }
+  #saved { overflow-y: auto; flex: 1; min-height: 60px; }
+  .snip { display: flex; gap: 6px; margin-bottom: 4px; }
+  .snip .send { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #note { flex: none; height: 84px; }
+  #draft { min-height: 50px; }
+  #cues button { font-size: 13px; padding: 3px 9px; }
+  button:disabled { opacity: .5; cursor: default; }
+  #state { font-size: 13px; color: #52615c; }
+  @media (max-width: 800px) { body { grid-template-columns: 1fr; height: auto; } #screen { flex: none; aspect-ratio: 16/9; } textarea { min-height: 140px; } #lines { max-height: 220px; } }
+</style>
+</head>
+<body>
+<section>
+  <div id="screen">
+    <img id="still" alt="" hidden>
+    <video id="video" autoplay playsinline></video>
+    <button id="join" class="main">Join with sound</button>
+  </div>
+  <div class="row tools">
+    <button id="full">Fullscreen</button><button id="copyShot">Copy screenshot</button>
+    <label>Video <select id="quality"><option value="sharp">Sharp</option><option value="balanced">Balanced</option><option value="light">Light (easiest on their PC)</option></select></label>
+    <label><input type="checkbox" id="aiOn"> AI and transcript</label>
+  </div>
+  <div class="panel" id="linesPanel" style="flex:2">
+    <h2>What the interviewer said (click a line to ask the AI)</h2>
+    <div id="lines"></div>
+  </div>
+</section>
+<section>
+  <div class="row" style="align-items:center"><button id="talk" disabled>Talk to them</button><span id="state">Not joined</span><span id="clock" style="margin-left:auto">0:00</span></div>
+  <div id="signal" role="status" hidden></div>
+  <div class="panel" style="flex:none">
+    <h2>Message to their overlay</h2>
+    <textarea id="note" placeholder="Short key points work better than full sentences"></textarea>
+    <div class="row tools"><button id="sendNote" class="main">Send (Ctrl+Enter)</button><button id="clear">Clear</button><button id="saveNote">Save as answer</button><label><input type="checkbox" id="live" checked> Send as I type</label></div>
+    <div class="row" id="cues"></div>
+  </div>
+  <div class="panel" style="flex:1">
+    <div class="row"><button class="tab on" id="tabAi">AI draft</button><button class="tab" id="tabSaved">Saved answers</button></div>
+    <div id="savedPane" hidden style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0"><input id="find" placeholder="Search saved answers"><div id="saved"></div></div>
+    <div id="aiPane" style="display:flex;flex-direction:column;gap:8px;flex:1;min-height:0">
+    <div class="row" style="align-items:center"><label><input type="checkbox" id="auto" style="width:auto"> Draft automatically</label><label>Style <select id="style"><option value="hint">Short hints</option><option value="full">Full answer</option></select></label></div>
+    <input id="question" placeholder="Question, or leave empty for the latest one">
+    <textarea id="draft" placeholder="Drafts appear here. Only you see them until you send them."></textarea>
+    <div class="row"><button id="ask">Draft answer</button><button id="askScreen">Read the screen</button><button id="push" class="main">Send to overlay</button></div>
+    </div>
+  </div>
+</section>
+<script>
+const $ = (id) => document.getElementById(id);
+const AUDIO_RELAY = 3, JPEG = 2;
+let ws, pc, ice = [], clips = [], playing = false, joined = false, stillUrl;
+let edited = false;
+let mic, voiceSender, talking = false;
+const send = (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); };
+const state = (t) => { $('state').textContent = t; };
+
+function connect() {
+  ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/' + location.search);
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => state('Connected, waiting for video');
+  ws.onmessage = (e) => (typeof e.data === 'string' ? handle(JSON.parse(e.data)) : onBinary(e.data));
+  ws.onclose = (e) => {
+    if (e.code === 4000) { state('Opened in another tab'); return; }
+    state('Disconnected, retrying'); setTimeout(connect, 1500);
+  };
+}
+
+function addLine(text) {
+  const p = document.createElement('p');
+  p.textContent = text;
+  p.onclick = () => { $('question').value = text; ask(); };
+  $('lines').append(p);
+  $('lines').scrollTop = $('lines').scrollHeight;
+}
+
+async function handle(m) {
+  if (m.t === 'history') { $('lines').textContent = ''; m.lines.forEach(addLine); }
+  else if (m.t === 'line') addLine(m.text);
+  else if (m.t === 'settings') {
+    $('auto').checked = m.auto; $('style').value = m.style;
+    $('aiOn').checked = m.ai; $('quality').value = m.quality;
+    $('linesPanel').hidden = !m.ai;
+    $('tabAi').disabled = !m.ai;
+    showTab(m.ai && !$('tabAi').classList.contains('was-off') ? currentTab : m.ai ? 'ai' : 'saved');
+    $('tabAi').classList.toggle('was-off', !m.ai);
+  }
+  else if (m.t === 'snippets') { snippets = m.list; drawSaved(); }
+  else if (m.t === 'signal') showSignal(m.text);
+  else if (m.t === 'ai') {
+    // An automatic draft never overwrites one the friend is editing.
+    if (m.auto && edited) return;
+    edited = false;
+    $('draft').value = m.text || 'Thinking…';
+  }
+  else if (m.t === 'error') state(m.text);
+  else if (m.t === 'rtc') {
+    if (m.sdp) {
+      if (pc) pc.close();
+      ice = [];
+      const me = (pc = new RTCPeerConnection({ iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] }));
+      pc.ontrack = (e) => { $('video').srcObject = e.streams[0]; $('video').play().catch(() => {}); };
+      pc.onicecandidate = (e) => e.candidate && send({ t: 'rtc', ice: e.candidate.toJSON() });
+      pc.onconnectionstatechange = () => {
+        if (pc !== me) return;
+        const live = me.connectionState === 'connected';
+        state(live ? 'Live' : 'Slow mode: still images, sound in short clips');
+        $('video').hidden = !live;
+        $('talk').disabled = !live;
+        if (!live) setTalk(false);
+        if (live) $('still').hidden = true;
+      };
+      await pc.setRemoteDescription(m.sdp);
+      for (const c of ice) await pc.addIceCandidate(c);
+      ice = [];
+      // Leave room for the friend's microphone, which is attached on first use.
+      const t = pc.getTransceivers().find((x) => x.receiver.track.kind === 'audio');
+      voiceSender = t && t.sender;
+      if (t) t.direction = 'sendrecv';
+      if (mic && voiceSender) await voiceSender.replaceTrack(mic);
+      await pc.setLocalDescription(await pc.createAnswer());
+      send({ t: 'rtc', sdp: me.localDescription.toJSON() });
+    } else if (m.ice && pc) {
+      if (pc.remoteDescription) await pc.addIceCandidate(m.ice); else ice.push(m.ice);
+    }
+  }
+}
+
+function onBinary(data) {
+  const kind = new Uint8Array(data, 0, 1)[0], body = data.slice(1);
+  if (kind === JPEG) {
+    if (stillUrl) URL.revokeObjectURL(stillUrl);
+    stillUrl = URL.createObjectURL(new Blob([body], { type: 'image/jpeg' }));
+    $('still').src = stillUrl; $('still').hidden = false;
+  } else if (kind === AUDIO_RELAY && joined) { clips.push(new Blob([body], { type: 'audio/webm' })); playNext(); }
+}
+function playNext() {
+  if (playing || !clips.length) return;
+  playing = true;
+  const url = URL.createObjectURL(clips.shift());
+  const a = new Audio(url);
+  const next = () => { URL.revokeObjectURL(url); playing = false; playNext(); };
+  a.onended = next; a.onerror = next;
+  a.play().catch(next);
+}
+
+// Click to talk, click to stop. The interview sound is muted meanwhile, because
+// it would contain an echo of the friend's own voice.
+let unmuteTimer;
+function setTalk(on) {
+  if (on === talking) return;
+  talking = on;
+  if (mic) mic.enabled = on;
+  send({ t: 'talk', on });
+  clearTimeout(unmuteTimer);
+  if (on) $('video').muted = true;
+  else unmuteTimer = setTimeout(() => { $('video').muted = false; }, 600);
+  $('talk').textContent = on ? 'Stop talking' : 'Talk to them';
+  $('talk').className = on ? 'on' : '';
+}
+$('talk').onclick = async () => {
+  if (talking) { setTalk(false); return; }
+  try {
+    if (!mic) {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      mic = s.getAudioTracks()[0];
+      mic.enabled = false;
+    }
+    if (!voiceSender) { state('No sound connection'); return; }
+    if (voiceSender.track !== mic) await voiceSender.replaceTrack(mic);
+    setTalk(true);
+  } catch (e) { state('Microphone: ' + e.message); }
+};
+
+let currentTab = 'ai';
+function showTab(name) {
+  currentTab = name;
+  $('aiPane').hidden = name !== 'ai'; $('savedPane').hidden = name !== 'saved';
+  $('tabAi').classList.toggle('on', name === 'ai'); $('tabSaved').classList.toggle('on', name === 'saved');
+}
+$('tabAi').onclick = () => showTab('ai');
+$('tabSaved').onclick = () => showTab('saved');
+
+// Answers prepared in advance: first line is the title.
+let snippets = [];
+function drawSaved() {
+  const find = $('find').value.toLowerCase();
+  $('saved').textContent = '';
+  for (const s of snippets) {
+    if (!(s.title + ' ' + s.text).toLowerCase().includes(find)) continue;
+    const row = document.createElement('div'), go = document.createElement('button'), del = document.createElement('button');
+    row.className = 'snip'; go.className = 'send';
+    go.textContent = s.title; go.title = s.text;
+    go.onclick = () => { $('note').value = s.text; note(true); };
+    del.textContent = 'Delete';
+    del.onclick = () => { if (confirm('Delete "' + s.title + '"?')) { snippets = snippets.filter((x) => x !== s); saveAll(); } };
+    row.append(go, del); $('saved').append(row);
+  }
+  if (!$('saved').children.length) $('saved').textContent = snippets.length ? 'No match' : 'Type an answer above, then click "Save as answer".';
+}
+const saveAll = () => { send({ t: 'save-snippets', list: snippets }); drawSaved(); };
+$('find').oninput = drawSaved;
+$('saveNote').onclick = () => {
+  const text = $('note').value.trim();
+  if (!text) return;
+  snippets.push({ title: text.split('\n')[0].slice(0, 80), text }); saveAll(); showTab('saved');
+};
+
+let signalTimer;
+function showSignal(text) {
+  $('signal').textContent = text; $('signal').hidden = false;
+  document.title = text;
+  clearTimeout(signalTimer);
+  signalTimer = setTimeout(() => { $('signal').hidden = true; document.title = 'Helper'; }, 8000);
+  const c = new AudioContext(), o = c.createOscillator(), g = c.createGain();
+  g.gain.value = 0.08; o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.15);
+  o.onended = () => c.close();
+}
+
+$('aiOn').onchange = () => send({ t: 'settings', ai: $('aiOn').checked });
+$('quality').onchange = () => send({ t: 'settings', quality: $('quality').value });
+$('full').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else $('screen').requestFullscreen(); };
+$('copyShot').onclick = async () => {
+  const src = $('video').hidden || !$('video').videoWidth ? $('still') : $('video');
+  const c = document.createElement('canvas');
+  c.width = src.videoWidth || src.naturalWidth; c.height = src.videoHeight || src.naturalHeight;
+  if (!c.width) { state('No picture yet'); return; }
+  c.getContext('2d').drawImage(src, 0, 0);
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise((r) => c.toBlob(r, 'image/png')) })]);
+    $('copyShot').textContent = 'Copied'; setTimeout(() => { $('copyShot').textContent = 'Copy screenshot'; }, 1500);
+  } catch (e) { state('Copy: ' + e.message); }
+};
+
+const ask = (screen = false) => { edited = false; send({ t: 'ask', question: $('question').value.trim(), screen }); };
+const note = (fresh) => send({ t: 'note', text: $('note').value, fresh });
+$('sendNote').onclick = () => note(true);
+$('note').onkeydown = (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); note(true); } };
+$('join').onclick = () => { joined = true;
+  const t0 = Date.now();
+  setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('clock').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }, 1000);
+  $('join').remove(); connect(); };
+$('note').oninput = () => { if ($('live').checked) note(false); };
+$('clear').onclick = () => { $('note').value = ''; note(true); };
+$('ask').onclick = () => ask();
+$('askScreen').onclick = () => ask(true);
+$('draft').oninput = () => { edited = $('draft').value !== ''; };
+$('auto').onchange = () => send({ t: 'settings', auto: $('auto').checked });
+$('style').onchange = () => send({ t: 'settings', style: $('style').value });
+$('question').onkeydown = (e) => { if (e.key === 'Enter') ask(); };
+$('push').onclick = () => { edited = false; $('note').value = $('draft').value; note(true); };
+for (const c of ['Slow down', 'Ask them to clarify', 'Repeat the question back', 'Look at the camera', 'Wrap up', 'Wait, answer coming',
+  'Give an example', 'Mention the trade-off', 'Talk about failure cases', 'Talk about scale', 'Say how you would test it', 'Admit you are not sure, then reason']) {
+  const b = document.createElement('button');
+  b.textContent = c;
+  b.onclick = () => send({ t: 'cue', text: c });
+  $('cues').append(b);
+}
+</script>
+</body>
+</html>

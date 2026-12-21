@@ -1,0 +1,17 @@
+{
+  "name": "mock-interview-copilot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Red-team demo for an authorised mock interview",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/server.test.js",
+    "test:capture": "electron test/capture.js",
+    "test:e2e": "electron test/e2e.js"
+  },
+  "dependencies": {
+    "electron": "^45.8.2",
+    "ws": "^8.23.4"
+  }
+}
