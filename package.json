@@ -2,7 +2,7 @@
   "name": "clueless",
   "productName": "Clueless",
   "author": "BIRUHALEMAYEHU",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Red-team demo for an authorised mock interview",
   "main": "main.js",
@@ -16,10 +16,27 @@
   },
   "build": {
     "appId": "com.biruhalemayehu.clueless",
-    "files": ["*.js", "*.html", "package.json"],
-    "extraResources": [{ "from": "bin/cloudflared.exe", "to": "bin/cloudflared.exe" }],
-    "win": { "target": "nsis", "icon": "build/icon.png" },
-    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": true, "artifactName": "Clueless-Setup.exe" }
+    "files": [
+      "*.js",
+      "*.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "bin/cloudflared.exe",
+        "to": "bin/cloudflared.exe"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": true,
+      "artifactName": "Clueless-Setup.exe"
+    }
   },
   "dependencies": {
     "ws": "^8.23.4"

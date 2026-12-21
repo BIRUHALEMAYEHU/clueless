@@ -175,6 +175,23 @@ async function start({ useTunnel = true } = {}) {
   return { win, srv };
 }
 
+// The installer sometimes leaves out the shortcuts, so add them if they are missing.
+// The desktop one is only added on first run, in case the user deletes it later.
+function ensureShortcuts() {
+  if (!app.isPackaged) return;
+  const link = { target: process.execPath, description: 'Clueless', appUserModelId: 'com.biruhalemayehu.clueless' };
+  const menu = path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Clueless.lnk');
+  const desktop = path.join(app.getPath('desktop'), 'Clueless.lnk');
+  const marker = path.join(dataDir, 'first-run-done');
+  try {
+    if (!fs.existsSync(menu)) shell.writeShortcutLink(menu, 'create', link);
+    if (!fs.existsSync(marker)) {
+      if (!fs.existsSync(desktop)) shell.writeShortcutLink(desktop, 'create', link);
+      fs.writeFileSync(marker, '');
+    }
+  } catch (e) { console.warn('Shortcuts:', e.message); }
+}
+
 function saveReport() {
   const text = srv.report();
   if (!text) return;
@@ -198,7 +215,7 @@ if (!process.env.COPILOT_TEST) {
   else {
     // Opening the app again brings back its window.
     app.on('second-instance', () => { if (srv) openSettings(); });
-    app.whenReady().then(() => start()).then(openSettings).catch((e) => { console.error(e); app.quit(); });
+    app.whenReady().then(ensureShortcuts).then(() => start()).then(openSettings).catch((e) => { console.error(e); app.quit(); });
   }
 }
 
