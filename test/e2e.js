@@ -69,7 +69,18 @@ app.whenReady().then(async () => {
   const snapSize = await js(win, `drawScreen(1920, 0.8).then((b) => b ? b.size : 0)`);
   step('screen picture checked');
   require('fs').rmSync(process.env.SNIPPETS_FILE, { force: true });
+  // Long message: the overlay grows, follows the newest line, then shrinks back.
+  const h0 = win.getBounds().height;
+  const longText = Array.from({ length: 40 }, (_, i) => 'line ' + (i + 1)).join('\n');
+  await js(friend, `(() => { const n = document.getElementById('note'); n.value = ${JSON.stringify(longText)}; n.dispatchEvent(new Event('input')); })()`);
+  await wait(800);
+  const grown = win.getBounds().height;
+  const follows = await js(win, 'atBottom()');
+  await js(friend, `document.getElementById('clear').click()`);
+  await wait(800);
+  const shrunk = win.getBounds().height;
   const r = {
+    grow: grown > h0 && follows && shrunk === h0, h0, grown, shrunk,
     aiToggle: earsOn && aiOff && earsBack, tools,
     snap: snapSize > 5000 && snapSize < 2900000, snapSize,
     voice: voiceOn > 0.05 && voiceOff < 0.01 && talkOn && !talkOff, voiceOn, voiceOff, voiceDelayMs,
@@ -82,7 +93,7 @@ app.whenReady().then(async () => {
     protected: win.isContentProtected ? win.isContentProtected() : 'n/a',
   };
   console.log(JSON.stringify(r));
-  const ok = r.live && r.aiToggle && r.tools && r.snap && r.voice && r.note && r.audio && r.fallback && !r.focusable;
+  const ok = r.live && r.grow && r.aiToggle && r.tools && r.snap && r.voice && r.note && r.audio && r.fallback && !r.focusable;
   console.log(ok ? 'e2e: all passed' : 'e2e: FAILED');
   app.exit(ok ? 0 : 1);
 }).catch((e) => { console.error(e); app.exit(1); });

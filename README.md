@@ -19,7 +19,7 @@ The AI receives the parts of your project notes that match each question (up to 
 
 1. Open Clueless and copy the friend link. It changes every time.
 2. The friend opens it in any browser and clicks **Join with sound**.
-3. Whatever they type appears on the overlay immediately.
+3. Whatever they type appears on the overlay immediately. Long messages make the overlay taller, up to 60% of the screen, and it follows the newest line unless you scroll up (Ctrl+Alt+U and O).
 
 The friend can also click **Talk to them** to speak in your headphones. This needs the live connection, not slow mode.
 Wear headphones, and never share computer sound in the call: both would let the interviewer hear your friend.

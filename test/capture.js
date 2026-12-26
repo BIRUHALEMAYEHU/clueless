@@ -56,6 +56,7 @@ app.whenReady().then(async () => {
     // The same again after the hotkeys that hide/show it and toggle the mouse.
     w.hide(); await wait(300); w.showInactive();
     setClickThrough(w, false); setClickThrough(w, true);
+    w.setBounds({ ...w.getBounds(), height: 560 }); // the overlay grows for long messages
     await wait(1500);
     r.after = { stream: await stream(), still: await still() };
     w.destroy();

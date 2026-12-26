@@ -10,13 +10,14 @@ const ai = require('./ai');
 const { startServer } = require('./server');
 
 let settingsWin, friendLink = '', linkError = '';
+const OVERLAY_HEIGHT = 340;
 let win, srv, tunnel, clickThrough = true, opacity = 0.92;
 
 function createOverlay({ protect = true } = {}) {
   const { workArea } = screen.getPrimaryDisplay();
   const width = 560;
   const w = new BrowserWindow({
-    width, height: 340,
+    width, height: OVERLAY_HEIGHT,
     // Top centre, close to the webcam, so your eyes stay near the camera.
     x: workArea.x + Math.round((workArea.width - width) / 2), y: workArea.y + 8,
     // Not "transparent: true": combined with setOpacity, Windows stops drawing the window.
@@ -124,6 +125,17 @@ function startTunnel(port) {
   tunnel.on('error', (e) => fail('Friend link failed: ' + e.message));
   tunnel.on('exit', () => { tunnel = null; fail('Friend link stopped. Check the internet and restart the app.'); });
 }
+
+// The overlay grows to fit long messages (up to 60% of the screen, never past its
+// bottom edge) and shrinks back to its normal size afterwards.
+ipcMain.on('overlay-height', (e, wanted) => {
+  if (!win || win.isDestroyed() || e.sender !== win.webContents) return;
+  const b = win.getBounds();
+  const area = screen.getDisplayMatching(b).workArea;
+  const max = Math.max(OVERLAY_HEIGHT, Math.min(Math.round(area.height * 0.6), area.y + area.height - b.y));
+  const height = Math.min(max, Math.max(OVERLAY_HEIGHT, Math.ceil(Number(wanted) || 0)));
+  if (height !== b.height) win.setBounds({ ...b, height });
+});
 
 function hotkeys() {
   const move = (dx, dy) => { const [x, y] = win.getPosition(); win.setPosition(x + dx, y + dy); };

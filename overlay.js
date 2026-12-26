@@ -15,15 +15,36 @@ function connect() {
   ws.onclose = () => setTimeout(connect, 1000);
 }
 
+// Keep the newest text in view while the friend types, unless the user scrolled
+// up to reread; then ask for a taller window if the text doesn't fit.
+const atBottom = () => { const s = $('scroll'); return s.scrollTop + s.clientHeight >= s.scrollHeight - 8; };
+let fitQueued = false;
+function fit(follow) {
+  if (follow) $('scroll').scrollTop = $('scroll').scrollHeight;
+  if (fitQueued) return;
+  fitQueued = true;
+  requestAnimationFrame(() => {
+    fitQueued = false;
+    const s = $('scroll');
+    // Measure the text itself: a scroll area never reports less than its own height.
+    const text = $('ai').getBoundingClientRect().bottom - $('note').getBoundingClientRect().top;
+    window.app.fitHeight(document.documentElement.clientHeight - s.clientHeight + text);
+    if (follow) requestAnimationFrame(() => { s.scrollTop = s.scrollHeight; });
+  });
+}
+
 function handle(m) {
   if (m.t === 'line') {
     heard = [...heard, m.text].slice(-3);
     $('heardText').textContent = heard.join(' ');
   } else if (m.t === 'note') {
+    const follow = !m.fresh && atBottom();
     $('note').textContent = m.text;
     if (m.fresh) $('scroll').scrollTop = 0;
+    fit(follow);
   } else if (m.t === 'ai') {
     $('ai').textContent = m.text || 'Thinking…';
+    fit(false);
   } else if (m.t === 'cue') {
     $('cue').textContent = m.text;
     $('cue').style.display = 'block';
