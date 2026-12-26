@@ -102,7 +102,8 @@ async function findVisionModel() {
 }
 
 const RULES = `You help a candidate in a senior software engineer interview.
-Never invent personal experience or facts about the project. If the notes do not cover something, say so and give the general reasoning. The transcript comes from speech recognition, so fix obvious mishearings silently. No markdown.`;
+Never invent personal experience or facts about the project. If the notes do not cover something, say so and give the general reasoning. The transcript comes from speech recognition, so fix obvious mishearings silently. No markdown.
+Write everything so it can be read aloud as it stands: no symbols or code, "version 2" not "v2", and technical names spelled the way they are said, letter by letter with hyphens for abbreviations (A-P-I, web R-T-C, Next J-S, S-Q-L).`;
 
 const STYLES = {
   hint: `Give only prompts the candidate can glance at while talking in their own words.

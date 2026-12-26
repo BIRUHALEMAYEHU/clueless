@@ -2,7 +2,7 @@
   "name": "clueless",
   "productName": "Clueless",
   "author": "BIRUHALEMAYEHU",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Red-team demo for an authorised mock interview",
   "main": "main.js",
